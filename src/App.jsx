@@ -155,11 +155,21 @@ function App() {
           }
         />
         <Route
+          path="/katsu-news"
+          element={
+            <ProtectedRoute>
+              <AdminLayout>
+                <EncyclopediaPostsPage key="news" contentType="news" />
+              </AdminLayout>
+            </ProtectedRoute>
+          }
+        />
+        <Route
           path="/encyclopedia"
           element={
             <ProtectedRoute>
               <AdminLayout>
-                <EncyclopediaPostsPage />
+                <EncyclopediaPostsPage key="encyclopedia" />
               </AdminLayout>
             </ProtectedRoute>
           }

@@ -209,7 +209,12 @@ const renderMarkdownPreview = (markdown) => {
   return blocks;
 };
 
-export default function EncyclopediaPostsPage() {
+export default function EncyclopediaPostsPage({ contentType = 'encyclopedia' }) {
+  const isNews = contentType === 'news';
+  const contentLabel = isNews ? '돈가스 뉴스' : '백과사전';
+  const apiBase = isNews ? '/api/v1/admin/katsu-news' : '/api/v1/admin/encyclopedia-posts';
+  const categories = isNews ? ['돈가스 뉴스', '가게 소식', '신메뉴·신상', '행사·이벤트', '업계 소식'] : ENCYCLOPEDIA_CATEGORIES;
+  const editorEmptyForm = { ...emptyForm, category: categories[0] };
   const [posts, setPosts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -218,7 +223,7 @@ export default function EncyclopediaPostsPage() {
   const [bodyImageUrl, setBodyImageUrl] = useState('');
   const [isThumbnailDragOver, setIsThumbnailDragOver] = useState(false);
   const [editingPost, setEditingPost] = useState(null);
-  const [form, setForm] = useState(emptyForm);
+  const [form, setForm] = useState(editorEmptyForm);
   const [message, setMessage] = useState('');
 
   const sortedPosts = useMemo(
@@ -233,12 +238,12 @@ export default function EncyclopediaPostsPage() {
   const fetchPosts = async () => {
     try {
       setLoading(true);
-      const response = await apiClient.get('/api/v1/admin/encyclopedia-posts');
+      const response = await apiClient.get(apiBase);
       const data = unwrap(response);
       setPosts(Array.isArray(data) ? data : []);
     } catch (error) {
-      logAdminError(error, '백과 요청 실패');
-      setMessage('백과사전 글 목록을 불러오지 못했습니다.');
+      logAdminError(error, `${contentLabel} 요청 실패`);
+      setMessage(`${contentLabel} 글 목록을 불러오지 못했습니다.`);
     } finally {
       setLoading(false);
     }
@@ -246,7 +251,7 @@ export default function EncyclopediaPostsPage() {
 
   const resetForm = () => {
     setEditingPost(null);
-    setForm(emptyForm);
+    setForm(editorEmptyForm);
     setMessage('');
   };
 
@@ -255,7 +260,7 @@ export default function EncyclopediaPostsPage() {
     setForm({
       title: post.title ?? '',
       summary: post.summary ?? '',
-      category: post.category ?? '돈가스 입문',
+      category: post.category ?? categories[0],
       thumbnailUrl: post.thumbnailUrl ?? '',
       status: post.status ?? 'draft',
       bodyMarkdown: post.bodyMarkdown ?? '',
@@ -272,7 +277,7 @@ export default function EncyclopediaPostsPage() {
     title: form.title,
     summary: form.summary,
     category: form.category,
-    emoji: getCategoryEmoji(form.category),
+    emoji: isNews ? '📰' : getCategoryEmoji(form.category),
     thumbnailUrl: form.thumbnailUrl,
     status: form.status,
     bodyMarkdown: form.bodyMarkdown,
@@ -286,15 +291,15 @@ export default function EncyclopediaPostsPage() {
     try {
       const doneMessage = editingPost ? '수정 완료' : '생성 완료';
       if (editingPost) {
-        await apiClient.put(`/api/v1/admin/encyclopedia-posts/${editingPost.id}`, buildPayload());
+        await apiClient.put(`${apiBase}/${editingPost.id}`, buildPayload());
       } else {
-        await apiClient.post('/api/v1/admin/encyclopedia-posts', buildPayload());
+        await apiClient.post(apiBase, buildPayload());
       }
       resetForm();
       await fetchPosts();
       setMessage(doneMessage);
     } catch (error) {
-      logAdminError(error, '백과 요청 실패');
+      logAdminError(error, `${contentLabel} 요청 실패`);
       setMessage(error.response?.data?.message || '저장에 실패했습니다.');
     } finally {
       setSaving(false);
@@ -317,7 +322,7 @@ export default function EncyclopediaPostsPage() {
       handleChange('thumbnailUrl', url);
       setMessage('이미지 업로드 완료');
     } catch (error) {
-      logAdminError(error, '백과 요청 실패');
+      logAdminError(error, `${contentLabel} 요청 실패`);
       setMessage(error.response?.data?.message || error.message || '이미지 업로드에 실패했습니다.');
     } finally {
       setUploading(false);
@@ -346,7 +351,7 @@ export default function EncyclopediaPostsPage() {
       setBodyImageUrl(url);
       setMessage('본문 이미지 URL 생성 완료');
     } catch (error) {
-      logAdminError(error, '백과 요청 실패');
+      logAdminError(error, `${contentLabel} 요청 실패`);
       setMessage(error.response?.data?.message || error.message || '이미지 업로드에 실패했습니다.');
     } finally {
       setBodyImageUploading(false);
@@ -406,22 +411,22 @@ export default function EncyclopediaPostsPage() {
 
   const handlePublish = async (post) => {
     try {
-      await apiClient.patch(`/api/v1/admin/encyclopedia-posts/${post.id}/publish`);
+      await apiClient.patch(`${apiBase}/${post.id}/publish`);
       await fetchPosts();
       setMessage('발행 완료');
     } catch (error) {
-      logAdminError(error, '백과 요청 실패');
+      logAdminError(error, `${contentLabel} 요청 실패`);
       setMessage('발행에 실패했습니다.');
     }
   };
 
   const handleUnpublish = async (post) => {
     try {
-      await apiClient.patch(`/api/v1/admin/encyclopedia-posts/${post.id}/unpublish`);
+      await apiClient.patch(`${apiBase}/${post.id}/unpublish`);
       await fetchPosts();
       setMessage('발행 해제 완료');
     } catch (error) {
-      logAdminError(error, '백과 요청 실패');
+      logAdminError(error, `${contentLabel} 요청 실패`);
       setMessage('발행 해제에 실패했습니다.');
     }
   };
@@ -429,12 +434,12 @@ export default function EncyclopediaPostsPage() {
   const handleDelete = async (post) => {
     if (!confirm(`"${post.title}" 글을 삭제할까요?`)) return;
     try {
-      await apiClient.delete(`/api/v1/admin/encyclopedia-posts/${post.id}`);
+      await apiClient.delete(`${apiBase}/${post.id}`);
       if (editingPost?.id === post.id) resetForm();
       await fetchPosts();
       setMessage('삭제 완료');
     } catch (error) {
-      logAdminError(error, '백과 요청 실패');
+      logAdminError(error, `${contentLabel} 요청 실패`);
       setMessage('삭제에 실패했습니다.');
     }
   };
@@ -456,7 +461,7 @@ export default function EncyclopediaPostsPage() {
     try {
       await Promise.all(
         optimistic.map((post) =>
-          apiClient.put(`/api/v1/admin/encyclopedia-posts/${post.id}`, {
+          apiClient.put(`${apiBase}/${post.id}`, {
             displayOrder: post.displayOrder,
           }),
         ),
@@ -464,7 +469,7 @@ export default function EncyclopediaPostsPage() {
       await fetchPosts();
       setMessage('노출 순서 변경 완료');
     } catch (error) {
-      logAdminError(error, '백과 요청 실패');
+      logAdminError(error, `${contentLabel} 요청 실패`);
       setMessage('노출 순서 변경에 실패했습니다.');
       await fetchPosts();
     }
@@ -475,7 +480,7 @@ export default function EncyclopediaPostsPage() {
       <div className="encyclopedia-page">
         <div className="loading-state">
           <div className="loading-spinner" />
-          <p>백과사전 글 로딩 중...</p>
+          <p>{contentLabel} 글 로딩 중...</p>
         </div>
       </div>
     );
@@ -485,8 +490,8 @@ export default function EncyclopediaPostsPage() {
     <div className="encyclopedia-page">
       <div className="page-header">
         <div>
-          <h1 className="page-title">백과사전 관리</h1>
-          <p className="page-subtitle">앱 백과사전 탭에 노출될 마크다운 게시글을 관리합니다.</p>
+          <h1 className="page-title">{contentLabel} 관리</h1>
+          <p className="page-subtitle">{isNews ? '앱 백과사전 탭의 돈가스 뉴스에 표시할 글과 링크를 관리합니다.' : '앱 백과사전 탭에 노출될 마크다운 게시글을 관리합니다.'}</p>
         </div>
         <button className="secondary-btn" type="button" onClick={resetForm}>새 글 작성</button>
       </div>
@@ -508,12 +513,12 @@ export default function EncyclopediaPostsPage() {
             <label>
               카테고리 *
               <select value={form.category} onChange={(e) => handleChange('category', e.target.value)} required>
-                {ENCYCLOPEDIA_CATEGORIES.includes(form.category) ? null : (
+                {categories.includes(form.category) ? null : (
                   <option value={form.category}>{form.category}</option>
                 )}
-                {ENCYCLOPEDIA_CATEGORIES.map((category) => (
+                {categories.map((category) => (
                   <option key={category} value={category}>
-                    {getCategoryEmoji(category)} {category}
+                    {isNews ? '📰' : getCategoryEmoji(category)} {category}
                   </option>
                 ))}
               </select>
@@ -622,7 +627,7 @@ export default function EncyclopediaPostsPage() {
         </div>
 
         {sortedPosts.length === 0 ? (
-          <div className="empty-state">등록된 백과사전 글이 없습니다.</div>
+          <div className="empty-state">등록된 {contentLabel} 글이 없습니다.</div>
         ) : (
           <div className="post-table">
             {sortedPosts.map((post) => (
@@ -650,7 +655,7 @@ export default function EncyclopediaPostsPage() {
                   <div className="post-meta">
                     <span className={`post-status ${post.status}`}>{post.status === 'published' ? '발행' : '임시저장'}</span>
                     <span>{post.category}</span>
-                    <span className="post-views">조회 {(post.viewCount ?? 0).toLocaleString()}</span>
+                    {!isNews ? <span className="post-views">조회 {(post.viewCount ?? 0).toLocaleString()}</span> : null}
                   </div>
                   <h3>{post.title}</h3>
                   <p>{post.summary}</p>
