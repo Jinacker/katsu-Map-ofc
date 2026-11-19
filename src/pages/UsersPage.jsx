@@ -226,8 +226,8 @@ const UsersPage = () => {
                     {user.nickname || <span className="no-nickname">미설정</span>}
                   </td>
                   <td>
-                    <span className={`stat-count ${user.messageCount > 0 ? 'has-value' : ''}`}>
-                      {user.messageCount ?? 0}
+                    <span className={`stat-count ${user.reportCount > 0 ? 'has-value' : ''}`}>
+                      {user.reportCount ?? 0}
                     </span>
                   </td>
                   <td>
