@@ -16,6 +16,7 @@ import GradeVotesPage from './pages/GradeVotesPage';
 import RankingPage from './pages/RankingPage';
 import OgSettingsPage from './pages/OgSettingsPage';
 import EncyclopediaPostsPage from './pages/EncyclopediaPostsPage';
+import QuestionsPage from './pages/QuestionsPage';
 import AnalyticsPage from './pages/AnalyticsPage';
 import PendingPlacesPage from './pages/PendingPlacesPage';
 import BadgesPage from './pages/BadgesPage';
@@ -140,6 +141,7 @@ function App() {
             </ProtectedRoute>
           }
         />
+        <Route path="/questions" element={<ProtectedRoute><AdminLayout><QuestionsPage /></AdminLayout></ProtectedRoute>} />
         <Route
           path="/community"
           element={<Navigate to="/records" replace />}

@@ -1,0 +1,109 @@
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import api from '../api/axios';
+const ROOT = '/api/v1/admin/community/questions';
+const unwrap = response => response.data?.data ?? response.data;
+const CATEGORIES = ['질문', '추천 요청', '취향 토론', '팁 공유'];
+const message = error => typeof error?.response?.data?.message === 'string' ? error.response.data.message : '요청을 처리하지 못했습니다.';
+
+export default function QuestionsPage() {
+  const [items, setItems] = useState([]), [total, setTotal] = useState(0), [page, setPage] = useState(1);
+  const [category, setCategory] = useState(''), [status, setStatus] = useState('all');
+  const [search, setSearch] = useState(''), [keyword, setKeyword] = useState('');
+  const [loading, setLoading] = useState(false), [error, setError] = useState('');
+  const [detail, setDetail] = useState(null), [detailLoading, setDetailLoading] = useState(false), [pending, setPending] = useState(false);
+  const version = useRef(0), detailVersion = useRef(0);
+  const load = useCallback(async () => {
+    const current = ++version.current;
+    setLoading(true); setError('');
+    try {
+      const data = unwrap(await api.get(ROOT, { params: { page, limit: 20, status, ...(category ? { category } : {}), ...(keyword ? { search: keyword } : {}) } }));
+      if (current === version.current) { setItems(data.items || []); setTotal(data.total || 0); }
+    } catch (cause) { if (current === version.current) setError(message(cause)); }
+    finally { if (current === version.current) setLoading(false); }
+  }, [page, category, status, keyword]);
+  useEffect(() => { load(); return () => { version.current++; }; }, [load]);
+  useEffect(() => () => { detailVersion.current++; }, []);
+  const close = () => { detailVersion.current++; setDetail(null); setDetailLoading(false); };
+  const open = async post => {
+    const current = ++detailVersion.current;
+    setDetail({ ...post, comments: [] }); setDetailLoading(true);
+    try {
+      const data = unwrap(await api.get(`${ROOT}/${post.id}`));
+      if (current === detailVersion.current) setDetail(data);
+    } catch (cause) { if (current === detailVersion.current) { close(); setError(message(cause)); } }
+    finally { if (current === detailVersion.current) setDetailLoading(false); }
+  };
+  const moderate = async post => {
+    const action = post.hiddenAt ? 'restore' : 'hide';
+    if (pending || post.deletedAt || !window.confirm(`이 글을 ${post.hiddenAt ? '다시 공개' : '숨김 처리'}할까요?`)) return;
+    setPending(true);
+    try {
+      await api.patch(`${ROOT}/${post.id}/${action}`);
+      await load(); if (detail?.id === post.id) await open(post);
+    } catch (cause) { setError(message(cause)); }
+    finally { setPending(false); }
+  };
+  const editComment = async comment => {
+    const content = window.prompt('댓글 내용 (최대 300자)', comment.content);
+    if (content === null || pending) return;
+    setPending(true);
+    try { await api.patch(`${ROOT}/${detail.id}/comments/${comment.id}`, { content }); await open(detail); await load(); }
+    catch (cause) { setError(message(cause)); }
+    finally { setPending(false); }
+  };
+  const removeComment = async comment => {
+    if (pending || !window.confirm('이 댓글을 삭제할까요? 답글은 유지됩니다.')) return;
+    setPending(true);
+    try { await api.delete(`${ROOT}/${detail.id}/comments/${comment.id}`); await open(detail); await load(); }
+    catch (cause) { setError(message(cause)); }
+    finally { setPending(false); }
+  };
+  return <main style={{ padding: 24 }}>
+    <h1>자유게시판 관리</h1>
+    <p>질문·추천 요청·취향 토론·팁 공유 {total.toLocaleString()}개</p>
+    <form onSubmit={event => { event.preventDefault(); setPage(1); setKeyword(search.trim()); }} style={styles.filters}>
+      <input aria-label="게시글 검색" placeholder="제목·본문·작성자 검색" value={search} maxLength={100} onChange={event => setSearch(event.target.value)} />
+      <button type="submit">검색</button>
+      <select aria-label="게시글 분류" value={category} onChange={event => { setPage(1); setCategory(event.target.value); }}><option value="">전체 분류</option>{CATEGORIES.map(value => <option key={value}>{value}</option>)}</select>
+      <select aria-label="공개 상태" value={status} onChange={event => { setPage(1); setStatus(event.target.value); }}><option value="all">전체 상태</option><option value="visible">공개</option><option value="hidden">관리자 숨김</option><option value="deleted">사용자 삭제</option></select>
+      <button type="button" onClick={load} disabled={loading}>새로고침</button>
+    </form>
+    {error && <p role="alert" style={{ color: '#B42318' }}>{error}</p>}
+    {loading ? <p role="status">게시글을 불러오는 중...</p> : items.length ? <div style={styles.list}>
+      {items.map(post => <article key={post.id} style={styles.card}>
+        <div style={styles.filters}><b>{post.category}</b><span>{post.deletedAt ? '사용자 삭제' : post.hiddenAt ? '관리자 숨김' : '공개'}</span><span>#{post.id}</span></div>
+        <h2 style={{ fontSize: 18 }}>{post.title}</h2>
+        <p>{post.user?.nickname || '익명'} · {new Date(post.createdAt).toLocaleString('ko-KR')}</p>
+        <p style={{ whiteSpace: 'pre-wrap' }}>{post.body.slice(0, 200)}</p>
+        <p>좋아요 {post.likeCount} · 댓글 {post.commentCount}</p>
+        <div style={styles.filters}><button onClick={() => open(post)}>상세·댓글 보기</button><button disabled={pending || Boolean(post.deletedAt)} onClick={() => moderate(post)}>{post.hiddenAt ? '숨김 해제' : '숨김'}</button></div>
+      </article>)}
+    </div> : <p>조건에 맞는 게시글이 없습니다.</p>}
+    <div style={styles.filters}><button disabled={page <= 1 || loading} onClick={() => setPage(value => value - 1)}>이전</button><span>{page} / {Math.max(1, Math.ceil(total / 20))}</span><button disabled={page * 20 >= total || loading} onClick={() => setPage(value => value + 1)}>다음</button></div>
+    {detail && <div style={styles.backdrop} onClick={event => { if (event.target === event.currentTarget) close(); }}>
+      <section role="dialog" aria-modal="true" aria-label="게시글 상세" style={styles.dialog}>
+        <button onClick={close}>닫기</button><h2>{detail.title}</h2>
+        {detailLoading ? <p role="status">상세를 불러오는 중...</p> : <>
+          <p>{detail.user?.nickname || '익명'} · {detail.category} · {detail.deletedAt ? '사용자 삭제' : detail.hiddenAt ? '관리자 숨김' : '공개'}</p>
+          <p style={{ whiteSpace: 'pre-wrap' }}>{detail.body}</p>
+          <div style={styles.filters}>{detail.photoUrls.map((url, index) => <a key={`${url}-${index}`} href={url} target="_blank" rel="noreferrer"><img src={url} alt={`첨부 사진 ${index + 1}`} style={{ width: 140, height: 140, objectFit: 'cover' }} /></a>)}</div>
+          <button disabled={pending || Boolean(detail.deletedAt)} onClick={() => moderate(detail)}>{detail.hiddenAt ? '숨김 해제' : '글 숨김'}</button>
+          {detail.deletedAt && <p>작성자가 삭제한 글은 복구할 수 없습니다.</p>}
+          <h3>댓글</h3>
+          {detail.comments.length ? detail.comments.map(comment => <div key={comment.id} style={{ ...styles.card, marginLeft: comment.parentId ? 18 : 0 }}>
+            <b>{comment.user?.nickname || '익명'}</b> · #{comment.id} {comment.deletedAt && '· 삭제됨'}
+            <p style={{ whiteSpace: 'pre-wrap' }}>{comment.content}</p>
+            <div style={styles.filters}><button disabled={pending || Boolean(comment.deletedAt)} onClick={() => editComment(comment)}>수정</button><button disabled={pending || Boolean(comment.deletedAt)} onClick={() => removeComment(comment)}>삭제</button></div>
+          </div>) : <p>댓글이 없습니다.</p>}
+        </>}
+      </section>
+    </div>}
+  </main>;
+}
+const styles = {
+  filters: { display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', marginBottom: 16 },
+  list: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: 16 },
+  card: { padding: 16, background: 'white', border: '1px solid #DDD', borderRadius: 12, marginBottom: 12 },
+  backdrop: { position: 'fixed', inset: 0, background: '#0007', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 },
+  dialog: { background: 'white', padding: 24, borderRadius: 14, width: 'min(900px, 100%)', maxHeight: '90vh', overflowY: 'auto' },
+};

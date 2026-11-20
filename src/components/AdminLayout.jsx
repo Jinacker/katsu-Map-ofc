@@ -169,6 +169,7 @@ const AdminLayout = ({ children }) => {
       ),
       label: '카츠헌터'
     },
+    { path: '/questions', icon: <span aria-hidden="true">💬</span>, label: '자유게시판' },
     {
       path: '/records',
       icon: (
