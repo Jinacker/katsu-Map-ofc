@@ -161,6 +161,7 @@ function renderHtml({
     <h1>${escapeHtml(displayHeading)}</h1>
     <p>${escapeHtml(description)}</p>
     <a class="primary" href="${escapeAttribute(deepLink)}">${escapeHtml(ctaText)}</a>
+    ${deepLinkType === 'question' ? '<p>글이 열리지 않으면 앱을 최신 버전으로 업데이트해주세요.</p>' : ''}
     <div class="stores">
       <a class="secondary" href="${escapeAttribute(APP_STORE_URL)}">App Store</a>
       <a class="secondary" href="${escapeAttribute(PLAY_STORE_URL)}">Google Play</a>
@@ -201,6 +202,29 @@ export default async function handler(req, res) {
 
   if (typeof ref !== 'string' || !/^[a-z0-9]+$/i.test(ref)) {
     res.status(404).send('Not found');
+    return;
+  }
+
+  if (type === 'question') {
+    const id = /^\d+$/.test(ref) ? Number(ref) : null;
+    setHtmlHeaders(res);
+    if (!Number.isInteger(id) || id <= 0 || id > 2147483647) { res.status(404).send('Not found'); return; }
+    try {
+      const post = unwrapApiData(await fetchJson(`${normalizeApiBaseUrl()}/api/v1/community/share/questions/${id}`));
+      if (!post || post.id !== id || typeof post.title !== 'string' || typeof post.summary !== 'string') {
+        res.status(404).send('Not found'); return;
+      }
+      res.status(200).send(renderHtml({
+        ref: String(id), deepLinkType: 'question', heading: post.title,
+        eyebrow: ['자유게시판', post.category].filter(Boolean).join(' · '),
+        title: `${post.title} | 돈가스 지도`, description: post.summary || '돈가스 지도 자유게시판에서 이야기를 나눠보세요.',
+        ctaText: '앱에서 게시글 보기', shareUrl: `${SHARE_ORIGIN}/q/${id}`, imageUrl: pickImageUrl(post.photoUrls),
+      }));
+    } catch (error) {
+      res.status(error.status === 404 ? 404 : 503).send(error.status === 404
+        ? '글을 찾을 수 없습니다. 삭제·숨김 처리되었거나 서버가 아직 지원하지 않는 글입니다. 최신 앱에서 확인해주세요.'
+        : '글을 불러오지 못했습니다. 잠시 후 다시 시도해주세요.');
+    }
     return;
   }
 
