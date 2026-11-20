@@ -3,10 +3,39 @@ import api from '../api/axios';
 import './QuestionsPage.css';
 const ROOT = '/api/v1/admin/community/questions';
 const unwrap = response => response.data?.data ?? response.data;
-const CATEGORIES = ['질문', '추천 요청', '취향 토론', '팁 공유'];
+const DEFAULT_CATEGORIES = ['질문', '추천 요청', '취향 토론', '팁 공유'];
 const message = error => typeof error?.response?.data?.message === 'string' ? error.response.data.message : '요청을 처리하지 못했습니다.';
 
 export default function QuestionsPage() {
+  const [showCategoryManager, setShowCategoryManager] = useState(false);
+  const [categories, setCategories] = useState(DEFAULT_CATEGORIES);
+  const [newCategory, setNewCategory] = useState('');
+  const [categoryPending, setCategoryPending] = useState(false);
+  const [categoryError, setCategoryError] = useState('');
+  const categoryLock = useRef(false);
+  const categoryVersion = useRef(0);
+  const loadCategories = useCallback(async () => {
+    const version = ++categoryVersion.current;
+    try {
+      const names = unwrap(await api.get(`${ROOT}/categories`));
+      if (!Array.isArray(names)) throw new Error('Invalid categories');
+      if (version === categoryVersion.current) { setCategories([...new Set([...DEFAULT_CATEGORIES, ...names])]); setCategoryError(''); }
+    } catch { if (version === categoryVersion.current) setCategoryError('분류 태그를 불러오지 못했습니다. 서버 반영 후 다시 시도해주세요.'); }
+  }, []);
+  useEffect(() => { loadCategories(); return () => { categoryVersion.current++; }; }, [loadCategories]);
+  const addCategory = async event => {
+    event.preventDefault();
+    const name = newCategory.trim();
+    if (!name || categoryLock.current) return;
+    categoryLock.current = true; setCategoryPending(true); setCategoryError('');
+    try {
+      const result = unwrap(await api.post(`${ROOT}/categories`, { name }));
+      setCategories(previous => [...new Set([...previous, result.name])]);
+      setNewCategory('');
+      await loadCategories();
+    } catch (cause) { setCategoryError(message(cause)); }
+    finally { categoryLock.current = false; setCategoryPending(false); }
+  };
   const [items, setItems] = useState([]), [total, setTotal] = useState(0), [page, setPage] = useState(1);
   const [category, setCategory] = useState(''), [status, setStatus] = useState('all');
   const [search, setSearch] = useState(''), [keyword, setKeyword] = useState('');
@@ -62,15 +91,27 @@ export default function QuestionsPage() {
   return <main className="qboard-page">
     <header className="qboard-header">
       <div><h1>자유게시판</h1><p>유저의 이야기와 댓글을 관리합니다 · 전체 {total.toLocaleString()}개</p></div>
-      <button className="qboard-button" type="button" onClick={load} disabled={loading}>새로고침</button>
+      <div className="qboard-header-actions">
+        <button className="qboard-button" type="button" aria-expanded={showCategoryManager} aria-controls="qboard-category-manager" onClick={() => setShowCategoryManager(open => !open)}>{showCategoryManager ? '태그 관리 닫기' : '태그 관리'}</button>
+        <button className="qboard-button" type="button" onClick={() => { load(); loadCategories(); }} disabled={loading}>새로고침</button>
+      </div>
     </header>
+    <section id="qboard-category-manager" className="qboard-category-manager" aria-label="분류 태그 관리" hidden={!showCategoryManager}>
+      <div className="qboard-category-heading"><h2>분류 태그</h2><p>추가한 태그는 앱의 게시판 필터와 글쓰기 분류에 표시됩니다.</p></div>
+      <div className="qboard-category-list">{categories.map(name => <span className="qboard-category" key={name}>{name}</span>)}</div>
+      <form className="qboard-category-form" onSubmit={addCategory}>
+        <input aria-label="새 분류 태그" value={newCategory} onChange={event => setNewCategory(event.target.value)} maxLength={20} disabled={categoryPending} placeholder="새 태그 이름 (최대 20자)" />
+        <button className="qboard-button primary" disabled={categoryPending || !newCategory.trim()}>{categoryPending ? '추가 중...' : '태그 추가'}</button>
+      </form>
+      {categoryError && <p className="qboard-error" role="alert">{categoryError}</p>}
+    </section>
     <form onSubmit={event => { event.preventDefault(); setPage(1); setKeyword(search.trim()); }} className="qboard-toolbar">
       <div className="qboard-search">
         <input aria-label="게시글 검색" placeholder="제목·본문·작성자 검색" value={search} maxLength={100} onChange={event => setSearch(event.target.value)} />
         <button className="qboard-button primary" type="submit">검색</button>
       </div>
       <div className="qboard-selects">
-        <label>분류<select aria-label="게시글 분류" value={category} onChange={event => { setPage(1); setCategory(event.target.value); }}><option value="">전체 분류</option>{CATEGORIES.map(value => <option key={value}>{value}</option>)}</select></label>
+        <label>분류<select aria-label="게시글 분류" value={category} onChange={event => { setPage(1); setCategory(event.target.value); }}><option value="">전체 분류</option>{categories.map(value => <option key={value}>{value}</option>)}</select></label>
         <label>상태<select aria-label="공개 상태" value={status} onChange={event => { setPage(1); setStatus(event.target.value); }}><option value="all">전체 상태</option><option value="visible">공개</option><option value="hidden">관리자 숨김</option><option value="deleted">사용자 삭제</option></select></label>
       </div>
     </form>

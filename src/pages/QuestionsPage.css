@@ -113,3 +113,14 @@
   .qboard-detail-title { font-size: 20px; }
   .qboard-detail-photos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
+
+.qboard-category-manager { margin-bottom: 18px; padding: 18px 16px; background: var(--color-surface); border: 1px solid var(--color-border); border-radius: 12px; }
+.qboard-category-heading h2 { font-size: 16px; margin-bottom: 6px; }
+.qboard-category-heading p { color: var(--color-text-secondary); font-size: 12px; line-height: 1.6; }
+.qboard-category-list { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0; }
+.qboard-category-manager .qboard-category { background: #fff; border: 1px solid var(--color-border); }
+.qboard-category-form { display: flex; gap: 8px; }
+.qboard-category-form input { flex: 1; min-width: 0; max-width: 340px; padding: 10px 12px; border: 1px solid #d8d2ca; border-radius: 9px; background: #fff; color: var(--color-text-primary); font: inherit; font-size: 13px; }
+.qboard-category-manager .qboard-error { margin: 12px 0 0; }
+
+.qboard-header-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
