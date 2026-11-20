@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import api from '../api/axios';
+import './QuestionsPage.css';
 const ROOT = '/api/v1/admin/community/questions';
 const unwrap = response => response.data?.data ?? response.data;
 const CATEGORIES = ['질문', '추천 요청', '취향 토론', '팁 공유'];
@@ -58,52 +59,57 @@ export default function QuestionsPage() {
     catch (cause) { setError(message(cause)); }
     finally { setPending(false); }
   };
-  return <main style={{ padding: 24 }}>
-    <h1>자유게시판 관리</h1>
-    <p>질문·추천 요청·취향 토론·팁 공유 {total.toLocaleString()}개</p>
-    <form onSubmit={event => { event.preventDefault(); setPage(1); setKeyword(search.trim()); }} style={styles.filters}>
-      <input aria-label="게시글 검색" placeholder="제목·본문·작성자 검색" value={search} maxLength={100} onChange={event => setSearch(event.target.value)} />
-      <button type="submit">검색</button>
-      <select aria-label="게시글 분류" value={category} onChange={event => { setPage(1); setCategory(event.target.value); }}><option value="">전체 분류</option>{CATEGORIES.map(value => <option key={value}>{value}</option>)}</select>
-      <select aria-label="공개 상태" value={status} onChange={event => { setPage(1); setStatus(event.target.value); }}><option value="all">전체 상태</option><option value="visible">공개</option><option value="hidden">관리자 숨김</option><option value="deleted">사용자 삭제</option></select>
-      <button type="button" onClick={load} disabled={loading}>새로고침</button>
+  return <main className="qboard-page">
+    <header className="qboard-header">
+      <div><h1>자유게시판</h1><p>유저의 이야기와 댓글을 관리합니다 · 전체 {total.toLocaleString()}개</p></div>
+      <button className="qboard-button" type="button" onClick={load} disabled={loading}>새로고침</button>
+    </header>
+    <form onSubmit={event => { event.preventDefault(); setPage(1); setKeyword(search.trim()); }} className="qboard-toolbar">
+      <div className="qboard-search">
+        <input aria-label="게시글 검색" placeholder="제목·본문·작성자 검색" value={search} maxLength={100} onChange={event => setSearch(event.target.value)} />
+        <button className="qboard-button primary" type="submit">검색</button>
+      </div>
+      <div className="qboard-selects">
+        <label>분류<select aria-label="게시글 분류" value={category} onChange={event => { setPage(1); setCategory(event.target.value); }}><option value="">전체 분류</option>{CATEGORIES.map(value => <option key={value}>{value}</option>)}</select></label>
+        <label>상태<select aria-label="공개 상태" value={status} onChange={event => { setPage(1); setStatus(event.target.value); }}><option value="all">전체 상태</option><option value="visible">공개</option><option value="hidden">관리자 숨김</option><option value="deleted">사용자 삭제</option></select></label>
+      </div>
     </form>
-    {error && <p role="alert" style={{ color: '#B42318' }}>{error}</p>}
-    {loading ? <p role="status">게시글을 불러오는 중...</p> : items.length ? <div style={styles.list}>
-      {items.map(post => <article key={post.id} style={styles.card}>
-        <div style={styles.filters}><b>{post.category}</b><span>{post.deletedAt ? '사용자 삭제' : post.hiddenAt ? '관리자 숨김' : '공개'}</span><span>#{post.id}</span></div>
-        <h2 style={{ fontSize: 18 }}>{post.title}</h2>
-        <p>{post.user?.nickname || '익명'} · {new Date(post.createdAt).toLocaleString('ko-KR')}</p>
-        <p style={{ whiteSpace: 'pre-wrap' }}>{post.body.slice(0, 200)}</p>
-        <p>좋아요 {post.likeCount} · 댓글 {post.commentCount}</p>
-        <div style={styles.filters}><button onClick={() => open(post)}>상세·댓글 보기</button><button disabled={pending || Boolean(post.deletedAt)} onClick={() => moderate(post)}>{post.hiddenAt ? '숨김 해제' : '숨김'}</button></div>
+    {error && <p role="alert" className="qboard-error">{error}</p>}
+    {loading ? <p role="status" className="qboard-state">게시글을 불러오는 중...</p> : items.length ? <div className="qboard-grid">
+      {items.map(post => <article key={post.id} className={`qboard-card${post.hiddenAt ? ' is-hidden' : ''}`}>
+        <header className="qboard-card-header">
+          <div className="qboard-avatar">{post.user?.profilePhotoUrl ? <img src={post.user.profilePhotoUrl} alt="" /> : (post.user?.nickname || '익명').slice(0, 1)}</div>
+          <div className="qboard-author"><strong>{post.user?.nickname || '익명'} <small>#{post.id}</small></strong><span>{new Date(post.createdAt).toLocaleString('ko-KR')}</span></div>
+          <span className={`qboard-status ${post.deletedAt ? 'deleted' : post.hiddenAt ? 'hidden' : 'public'}`}>{post.deletedAt ? '사용자 삭제' : post.hiddenAt ? '관리자 숨김' : '공개'}</span>
+        </header>
+        <div className="qboard-card-body">
+          <span className="qboard-category">{post.category}</span><h2>{post.title}</h2>
+          <p className="qboard-excerpt">{post.body.slice(0, 200)}</p>
+          {post.photoUrls.length > 0 && <div className="qboard-card-photos">{post.photoUrls.map((url, index) => <img key={`${url}-${index}`} src={url} alt={`첨부 사진 ${index + 1}`} />)}</div>}
+        </div>
+        <footer className="qboard-card-footer"><span>좋아요 <b>{post.likeCount}</b></span><span>댓글 <b>{post.commentCount}</b></span></footer>
+        <div className="qboard-card-actions"><button className="qboard-button" onClick={() => open(post)}>상세·댓글 보기</button><button className={`qboard-button ${post.hiddenAt ? '' : 'danger'}`} disabled={pending || Boolean(post.deletedAt)} onClick={() => moderate(post)}>{post.hiddenAt ? '숨김 해제' : '숨김'}</button></div>
       </article>)}
-    </div> : <p>조건에 맞는 게시글이 없습니다.</p>}
-    <div style={styles.filters}><button disabled={page <= 1 || loading} onClick={() => setPage(value => value - 1)}>이전</button><span>{page} / {Math.max(1, Math.ceil(total / 20))}</span><button disabled={page * 20 >= total || loading} onClick={() => setPage(value => value + 1)}>다음</button></div>
-    {detail && <div style={styles.backdrop} onClick={event => { if (event.target === event.currentTarget) close(); }}>
-      <section role="dialog" aria-modal="true" aria-label="게시글 상세" style={styles.dialog}>
-        <button onClick={close}>닫기</button><h2>{detail.title}</h2>
-        {detailLoading ? <p role="status">상세를 불러오는 중...</p> : <>
-          <p>{detail.user?.nickname || '익명'} · {detail.category} · {detail.deletedAt ? '사용자 삭제' : detail.hiddenAt ? '관리자 숨김' : '공개'}</p>
-          <p style={{ whiteSpace: 'pre-wrap' }}>{detail.body}</p>
-          <div style={styles.filters}>{detail.photoUrls.map((url, index) => <a key={`${url}-${index}`} href={url} target="_blank" rel="noreferrer"><img src={url} alt={`첨부 사진 ${index + 1}`} style={{ width: 140, height: 140, objectFit: 'cover' }} /></a>)}</div>
-          <button disabled={pending || Boolean(detail.deletedAt)} onClick={() => moderate(detail)}>{detail.hiddenAt ? '숨김 해제' : '글 숨김'}</button>
-          {detail.deletedAt && <p>작성자가 삭제한 글은 복구할 수 없습니다.</p>}
-          <h3>댓글</h3>
-          {detail.comments.length ? detail.comments.map(comment => <div key={comment.id} style={{ ...styles.card, marginLeft: comment.parentId ? 18 : 0 }}>
-            <b>{comment.user?.nickname || '익명'}</b> · #{comment.id} {comment.deletedAt && '· 삭제됨'}
-            <p style={{ whiteSpace: 'pre-wrap' }}>{comment.content}</p>
-            <div style={styles.filters}><button disabled={pending || Boolean(comment.deletedAt)} onClick={() => editComment(comment)}>수정</button><button disabled={pending || Boolean(comment.deletedAt)} onClick={() => removeComment(comment)}>삭제</button></div>
-          </div>) : <p>댓글이 없습니다.</p>}
-        </>}
+    </div> : <p className="qboard-state">조건에 맞는 게시글이 없습니다.</p>}
+    <nav className="qboard-pagination" aria-label="자유게시판 페이지"><button className="qboard-button" disabled={page <= 1 || loading} onClick={() => setPage(value => value - 1)}>이전</button><span>{page} / {Math.max(1, Math.ceil(total / 20))}</span><button className="qboard-button" disabled={page * 20 >= total || loading} onClick={() => setPage(value => value + 1)}>다음</button></nav>
+    {detail && <div className="qboard-backdrop" onClick={event => { if (event.target === event.currentTarget) close(); }}>
+      <section role="dialog" aria-modal="true" aria-label="게시글 상세" className="qboard-dialog">
+        <header className="qboard-dialog-header"><h2>게시글 상세 <small>#{detail.id}</small></h2><button className="qboard-button" onClick={close}>닫기</button></header>
+        {detailLoading ? <p role="status" className="qboard-state">상세를 불러오는 중...</p> : <div className="qboard-dialog-body">
+          <div className="qboard-detail-meta"><span className="qboard-category">{detail.category}</span><span className={`qboard-status ${detail.deletedAt ? 'deleted' : detail.hiddenAt ? 'hidden' : 'public'}`}>{detail.deletedAt ? '사용자 삭제' : detail.hiddenAt ? '관리자 숨김' : '공개'}</span></div>
+          <h3 className="qboard-detail-title">{detail.title}</h3>
+          <p className="qboard-byline">{detail.user?.nickname || '익명'} · {new Date(detail.createdAt).toLocaleString('ko-KR')}</p>
+          <p className="qboard-detail-copy">{detail.body}</p>
+          <div className="qboard-detail-photos">{detail.photoUrls.map((url, index) => <a key={`${url}-${index}`} href={url} target="_blank" rel="noreferrer"><img src={url} alt={`첨부 사진 ${index + 1}`} /></a>)}</div>
+          <div className="qboard-moderation"><button className={`qboard-button ${detail.hiddenAt ? '' : 'danger'}`} disabled={pending || Boolean(detail.deletedAt)} onClick={() => moderate(detail)}>{detail.hiddenAt ? '숨김 해제' : '글 숨김'}</button>{detail.deletedAt && <p>작성자가 삭제한 글은 복구할 수 없습니다.</p>}</div>
+          <div className="qboard-comments-heading"><h3>댓글</h3><span>{detail.comments.length}개</span></div>
+          {detail.comments.length ? detail.comments.map(comment => <div key={comment.id} className={`qboard-comment${comment.parentId ? ' is-reply' : ''}${comment.deletedAt ? ' is-deleted' : ''}`}>
+            <div className="qboard-comment-header"><b>{comment.user?.nickname || '익명'}</b><span>#{comment.id} {comment.deletedAt && '· 삭제됨'}</span></div>
+            <p>{comment.content}</p>
+            <div className="qboard-comment-actions"><button className="qboard-button" disabled={pending || Boolean(comment.deletedAt)} onClick={() => editComment(comment)}>수정</button><button className="qboard-button danger" disabled={pending || Boolean(comment.deletedAt)} onClick={() => removeComment(comment)}>삭제</button></div>
+          </div>) : <p className="qboard-state">댓글이 없습니다.</p>}
+        </div>}
       </section>
     </div>}
   </main>;
 }
-const styles = {
-  filters: { display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center', marginBottom: 16 },
-  list: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(300px, 1fr))', gap: 16 },
-  card: { padding: 16, background: 'white', border: '1px solid #DDD', borderRadius: 12, marginBottom: 12 },
-  backdrop: { position: 'fixed', inset: 0, background: '#0007', zIndex: 1000, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 20 },
-  dialog: { background: 'white', padding: 24, borderRadius: 14, width: 'min(900px, 100%)', maxHeight: '90vh', overflowY: 'auto' },
-};
