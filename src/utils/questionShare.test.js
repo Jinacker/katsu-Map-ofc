@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import handler from '../../api/share.js';
 const originalFetch = globalThis.fetch;
 afterEach(() => { globalThis.fetch = originalFetch; });
-const post = { id: 42, title: '자유게시판 글', summary: '본문 요약', category: '질문', photoUrls: ['https://example.com/photo.jpg'] };
+const post = { id: 42, title: '자유 게시판 글', summary: '본문 요약', category: '질문', photoUrls: ['https://example.com/photo.jpg'] };
 async function run(ref = '42') {
   const output = { headers: {} };
   await handler({ query: { type: 'question', ref } }, {

@@ -90,7 +90,7 @@ export default function QuestionsPage() {
   };
   return <main className="qboard-page">
     <header className="qboard-header">
-      <div><h1>자유게시판</h1><p>유저의 이야기와 댓글을 관리합니다 · 전체 {total.toLocaleString()}개</p></div>
+      <div><h1>자유 게시판</h1><p>유저의 이야기와 댓글을 관리합니다 · 전체 {total.toLocaleString()}개</p></div>
       <div className="qboard-header-actions">
         <button className="qboard-button" type="button" aria-expanded={showCategoryManager} aria-controls="qboard-category-manager" onClick={() => setShowCategoryManager(open => !open)}>{showCategoryManager ? '태그 관리 닫기' : '태그 관리'}</button>
         <button className="qboard-button" type="button" onClick={() => { load(); loadCategories(); }} disabled={loading}>새로고침</button>
@@ -132,7 +132,7 @@ export default function QuestionsPage() {
         <div className="qboard-card-actions"><button className="qboard-button" onClick={() => open(post)}>상세·댓글 보기</button><button className={`qboard-button ${post.hiddenAt ? '' : 'danger'}`} disabled={pending || Boolean(post.deletedAt)} onClick={() => moderate(post)}>{post.hiddenAt ? '숨김 해제' : '숨김'}</button></div>
       </article>)}
     </div> : <p className="qboard-state">조건에 맞는 게시글이 없습니다.</p>}
-    <nav className="qboard-pagination" aria-label="자유게시판 페이지"><button className="qboard-button" disabled={page <= 1 || loading} onClick={() => setPage(value => value - 1)}>이전</button><span>{page} / {Math.max(1, Math.ceil(total / 20))}</span><button className="qboard-button" disabled={page * 20 >= total || loading} onClick={() => setPage(value => value + 1)}>다음</button></nav>
+    <nav className="qboard-pagination" aria-label="자유 게시판 페이지"><button className="qboard-button" disabled={page <= 1 || loading} onClick={() => setPage(value => value - 1)}>이전</button><span>{page} / {Math.max(1, Math.ceil(total / 20))}</span><button className="qboard-button" disabled={page * 20 >= total || loading} onClick={() => setPage(value => value + 1)}>다음</button></nav>
     {detail && <div className="qboard-backdrop" onClick={event => { if (event.target === event.currentTarget) close(); }}>
       <section role="dialog" aria-modal="true" aria-label="게시글 상세" className="qboard-dialog">
         <header className="qboard-dialog-header"><h2>게시글 상세 <small>#{detail.id}</small></h2><button className="qboard-button" onClick={close}>닫기</button></header>

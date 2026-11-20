@@ -216,8 +216,8 @@ export default async function handler(req, res) {
       }
       res.status(200).send(renderHtml({
         ref: String(id), deepLinkType: 'question', heading: post.title,
-        eyebrow: ['자유게시판', post.category].filter(Boolean).join(' · '),
-        title: `${post.title} | 돈가스 지도`, description: post.summary || '돈가스 지도 자유게시판에서 이야기를 나눠보세요.',
+        eyebrow: ['자유 게시판', post.category].filter(Boolean).join(' · '),
+        title: `${post.title} | 돈가스 지도`, description: post.summary || '돈가스 지도 자유 게시판에서 이야기를 나눠보세요.',
         ctaText: '앱에서 게시글 보기', shareUrl: `${SHARE_ORIGIN}/q/${id}`, imageUrl: pickImageUrl(post.photoUrls),
       }));
     } catch (error) {
