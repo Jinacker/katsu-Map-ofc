@@ -112,7 +112,7 @@ export default function QuestionsPage() {
       </div>
       <div className="qboard-selects">
         <label>분류<select aria-label="게시글 분류" value={category} onChange={event => { setPage(1); setCategory(event.target.value); }}><option value="">전체 분류</option>{categories.map(value => <option key={value}>{value}</option>)}</select></label>
-        <label>상태<select aria-label="공개 상태" value={status} onChange={event => { setPage(1); setStatus(event.target.value); }}><option value="all">전체 상태</option><option value="visible">공개</option><option value="hidden">관리자 숨김</option><option value="deleted">사용자 삭제</option></select></label>
+        <label>상태<select aria-label="공개 상태" value={status} onChange={event => { setPage(1); setStatus(event.target.value); }}><option value="all">전체 상태</option><option value="visible">공개</option><option value="private">나만보기</option><option value="hidden">관리자 숨김</option><option value="deleted">사용자 삭제</option></select></label>
       </div>
     </form>
     {error && <p role="alert" className="qboard-error">{error}</p>}
@@ -121,7 +121,7 @@ export default function QuestionsPage() {
         <header className="qboard-card-header">
           <div className="qboard-avatar">{post.user?.profilePhotoUrl ? <img src={post.user.profilePhotoUrl} alt="" /> : (post.user?.nickname || '익명').slice(0, 1)}</div>
           <div className="qboard-author"><strong>{post.user?.nickname || '익명'} <small>#{post.id}</small></strong><span>{new Date(post.createdAt).toLocaleString('ko-KR')}</span></div>
-          <span className={`qboard-status ${post.deletedAt ? 'deleted' : post.hiddenAt ? 'hidden' : 'public'}`}>{post.deletedAt ? '사용자 삭제' : post.hiddenAt ? '관리자 숨김' : '공개'}</span>
+          <span className={`qboard-status ${post.deletedAt ? 'deleted' : post.hiddenAt ? 'hidden' : post.isPrivate ? 'deleted' : 'public'}`}>{post.deletedAt ? '사용자 삭제' : post.hiddenAt ? '관리자 숨김' : post.isPrivate ? '나만보기' : '공개'}</span>
         </header>
         <div className="qboard-card-body">
           <span className="qboard-category">{post.category}</span><h2>{post.title}</h2>
@@ -137,7 +137,7 @@ export default function QuestionsPage() {
       <section role="dialog" aria-modal="true" aria-label="게시글 상세" className="qboard-dialog">
         <header className="qboard-dialog-header"><h2>게시글 상세 <small>#{detail.id}</small></h2><button className="qboard-button" onClick={close}>닫기</button></header>
         {detailLoading ? <p role="status" className="qboard-state">상세를 불러오는 중...</p> : <div className="qboard-dialog-body">
-          <div className="qboard-detail-meta"><span className="qboard-category">{detail.category}</span><span className={`qboard-status ${detail.deletedAt ? 'deleted' : detail.hiddenAt ? 'hidden' : 'public'}`}>{detail.deletedAt ? '사용자 삭제' : detail.hiddenAt ? '관리자 숨김' : '공개'}</span></div>
+          <div className="qboard-detail-meta"><span className="qboard-category">{detail.category}</span><span className={`qboard-status ${detail.deletedAt ? 'deleted' : detail.hiddenAt ? 'hidden' : detail.isPrivate ? 'deleted' : 'public'}`}>{detail.deletedAt ? '사용자 삭제' : detail.hiddenAt ? '관리자 숨김' : detail.isPrivate ? '나만보기' : '공개'}</span></div>
           <h3 className="qboard-detail-title">{detail.title}</h3>
           <p className="qboard-byline">{detail.user?.nickname || '익명'} · {new Date(detail.createdAt).toLocaleString('ko-KR')}</p>
           <p className="qboard-detail-copy">{detail.body}</p>
