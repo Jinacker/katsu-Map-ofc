@@ -1,3 +1,4 @@
+import DiscussionTopicsPage from './pages/DiscussionTopicsPage';
 import React from 'react';
 import { BrowserRouter as Router, Navigate, Routes, Route } from 'react-router-dom';
 import LoginPage from './pages/LoginPage';
@@ -141,6 +142,7 @@ function App() {
             </ProtectedRoute>
           }
         />
+        <Route path="/discussion-topics" element={<ProtectedRoute><AdminLayout><DiscussionTopicsPage /></AdminLayout></ProtectedRoute>} />
         <Route path="/questions" element={<ProtectedRoute><AdminLayout><QuestionsPage /></AdminLayout></ProtectedRoute>} />
         <Route
           path="/community"
