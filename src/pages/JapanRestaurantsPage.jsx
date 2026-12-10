@@ -175,7 +175,8 @@ export default function JapanRestaurantsPage() {
         isKatsuHunterPick: detail.isKatsuHunterPick == null
           ? '' : String(detail.isKatsuHunterPick),
         googleMapsUrl: detail.googleMapsUrl || '', tabelogUrl: detail.tabelogUrl || '',
-        websiteUrl: detail.websiteUrl || '', imageUrl1: detail.imageUrl1 || '',
+        websiteUrl: detail.websiteUrl || '', reservationUrl: detail.reservationUrl ?? undefined,
+        imageUrl1: detail.imageUrl1 || '',
         imageUrl2: detail.imageUrl2 || '', imageUrl3: detail.imageUrl3 || '',
         aiReviewSummary: detail.aiReviewSummary || '',
         katsuHunterDescription: detail.katsuHunterDescription || '',
@@ -300,6 +301,7 @@ export default function JapanRestaurantsPage() {
       isKatsuHunterPick: form.isKatsuHunterPick === ''
         ? null : form.isKatsuHunterPick === 'true',
       googleMapsUrl: form.googleMapsUrl.trim(), tabelogUrl: clearableText(form.tabelogUrl),
+      reservationUrl: form.reservationUrl === undefined ? undefined : clearableText(form.reservationUrl),
       websiteUrl: clearableText(form.websiteUrl), imageUrl1: clearableText(form.imageUrl1),
       imageUrl2: clearableText(form.imageUrl2), imageUrl3: clearableText(form.imageUrl3),
       aiReviewSummary: clearableText(form.aiReviewSummary),
@@ -450,6 +452,9 @@ export default function JapanRestaurantsPage() {
               <div><dt>Google Maps</dt><dd>{detailRestaurant.googleMapsUrl && <a href={detailRestaurant.googleMapsUrl} target="_blank" rel="noreferrer">바로가기</a>}</dd></div>
               <div><dt>타베로그</dt><dd>{detailRestaurant.tabelogUrl && <a href={detailRestaurant.tabelogUrl} target="_blank" rel="noreferrer">바로가기</a>}</dd></div>
               <div><dt>공식 사이트</dt><dd>{detailRestaurant.websiteUrl && <a href={detailRestaurant.websiteUrl} target="_blank" rel="noreferrer">바로가기</a>}</dd></div>
+              {detailRestaurant.reservationUrl && (
+                <div><dt>좌석 예약</dt><dd><a href={detailRestaurant.reservationUrl} target="_blank" rel="noreferrer">예약하기</a></dd></div>
+              )}
             </dl></section>
             <section><h3>영업시간</h3><div className="jp-detail-hours">{DAYS.map(([key, label]) => <div key={key}><b>{label}</b><span>{detailRestaurant.hours?.[key] || ''}</span></div>)}</div><dl className="jp-detail-copy jp-detail-hours-extra"><div><dt>브레이크 타임</dt><dd>{detailRestaurant.hours?.breakTime || ''}</dd></div><div><dt>참고사항</dt><dd>{detailRestaurant.hours?.note || ''}</dd></div></dl></section>
             <section><h3>특징 태그</h3><div className="jp-tags jp-detail-tags">{(detailRestaurant.featureTags || []).map((tag) => <span className="jp-detail-tag" key={tag.id}>{tag.name}</span>)}</div></section>
@@ -473,7 +478,20 @@ export default function JapanRestaurantsPage() {
             </div><label>일본 주소 *<input value={form.addr} onChange={(e) => setField('addr', e.target.value)} required /></label>
             <div className="jp-grid three"><label>위도 *<input type="number" step="any" value={form.lat} onChange={(e) => setField('lat', e.target.value)} required /></label><label>경도 *<input type="number" step="any" value={form.lng} onChange={(e) => setField('lng', e.target.value)} required /></label><label>등급<select value={form.isKatsuHunterPick} onChange={(e) => setField('isKatsuHunterPick', e.target.value)}><option value="">미선택</option><option value="true">카츠헌터픽</option><option value="false">논카츠헌터픽</option></select></label></div></section>
 
-            <section><h3>외부 정보</h3><label>Google Maps URL *<input value={form.googleMapsUrl} onChange={(e) => setField('googleMapsUrl', e.target.value)} required /></label><div className="jp-grid two"><label>타베로그 URL<input value={form.tabelogUrl} onChange={(e) => setField('tabelogUrl', e.target.value)} /></label><label>가게 공식 사이트<input value={form.websiteUrl} onChange={(e) => setField('websiteUrl', e.target.value)} /></label></div><div className="jp-grid two"><label>Google 평점<input type="number" min="0" max="5" step="0.1" value={form.googleRating} onChange={(e) => setField('googleRating', e.target.value)} /></label><label>타베로그 평점<input type="number" min="0" max="5" step="0.01" value={form.tabelogRating} onChange={(e) => setField('tabelogRating', e.target.value)} /></label></div><label>가격대<input placeholder="2,000~3,000엔" value={form.priceDisplay} onChange={(e) => setField('priceDisplay', e.target.value)} /></label></section>
+            <section>
+              <h3>외부 정보</h3>
+              <label>Google Maps URL *<input value={form.googleMapsUrl} onChange={(e) => setField('googleMapsUrl', e.target.value)} required /></label>
+              <div className="jp-grid two">
+                <label>타베로그 URL<input value={form.tabelogUrl} onChange={(e) => setField('tabelogUrl', e.target.value)} /></label>
+                <label>가게 공식 사이트<input value={form.websiteUrl} onChange={(e) => setField('websiteUrl', e.target.value)} /></label>
+              </div>
+              <label>예약 URL<input type="url" value={form.reservationUrl ?? ''} onChange={(e) => setField('reservationUrl', e.target.value)} /></label>
+              <div className="jp-grid two">
+                <label>Google 평점<input type="number" min="0" max="5" step="0.1" value={form.googleRating} onChange={(e) => setField('googleRating', e.target.value)} /></label>
+                <label>타베로그 평점<input type="number" min="0" max="5" step="0.01" value={form.tabelogRating} onChange={(e) => setField('tabelogRating', e.target.value)} /></label>
+              </div>
+              <label>가격대<input placeholder="2,000~3,000엔" value={form.priceDisplay} onChange={(e) => setField('priceDisplay', e.target.value)} /></label>
+            </section>
 
             <section><h3>사진 (최대 3장)</h3><div className="jp-images">{['imageUrl1', 'imageUrl2', 'imageUrl3'].map((key, index) => <div className={`jp-image ${draggingImage === key ? 'drag-over' : ''}`} key={key} onDragOver={(event) => { event.preventDefault(); setDraggingImage(key); }} onDragLeave={() => setDraggingImage(null)} onDrop={(event) => handleImageDrop(event, key)}>{form[key] ? <img src={form[key]} alt={`가게 ${index + 1}`} /> : <span>사진 {index + 1}</span>}<input type="url" value={form[key]} onChange={(event) => setField(key, event.target.value)} onPaste={(event) => handleImagePaste(event, key)} placeholder="이미지 URL 붙여넣기" /><label className="jp-image-upload">{uploading === key ? '업로드 중...' : '파일 선택'}<input type="file" accept="image/*" onChange={(event) => handleImageUpload(event, key)} disabled={uploading === key} /></label><small>이미지 붙여넣기 또는 파일을 끌어놓을 수 있습니다.</small>{form[key] && <button type="button" onClick={() => setField(key, '')}>비우기</button>}</div>)}</div></section>
 
