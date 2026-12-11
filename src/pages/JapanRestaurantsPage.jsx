@@ -1,5 +1,5 @@
 import { logAdminError } from '../utils/safeLogger';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import apiClient from '../api/axios';
 import { uploadImageToGCS } from '../api/gcs';
 import './JapanRestaurantsPage.css';
@@ -31,6 +31,35 @@ const EMPTY_FORM = {
 
 const optionalNumber = (value) => (value === '' || value == null ? undefined : Number(value));
 const optionalText = (value) => value?.trim() || undefined;
+const yenNumberFormat = new Intl.NumberFormat('ja-JP');
+
+const readYenAmount = (value) => {
+  const match = value?.normalize('NFKC').trim()
+    .match(/^(?:¥\s*)?(\d+|\d{1,3}(?:,\d{3})+)(?:\s*[¥円엔])?$/);
+  return match ? match[1].replaceAll(',', '') : null;
+};
+
+const formatYenAmount = (amount) => `¥${yenNumberFormat.format(BigInt(amount))}`;
+
+const formatMenuPrice = (priceRate) => {
+  const amount = readYenAmount(priceRate);
+  return amount === null ? priceRate : formatYenAmount(amount);
+};
+
+const createMenuRow = (key, name = '', priceRate = '') => ({
+  key, name, amount: readYenAmount(priceRate) ?? '', originalPrice: priceRate,
+});
+
+const buildMenus = (rows) => rows
+  .filter(({ name, amount, originalPrice }) => name.trim() || amount || originalPrice)
+  .map(({ name, amount, originalPrice }, displayOrder) => {
+    if (!name.trim()) throw new Error('가격을 입력한 메뉴의 이름을 적어주세요.');
+    const originalAmount = readYenAmount(originalPrice);
+    const useOriginal = amount === (originalAmount ?? '');
+    const priceRate = useOriginal ? optionalText(originalPrice) : amount && formatYenAmount(amount);
+    return { name: name.trim(), priceRate: priceRate || undefined, displayOrder };
+  });
+
 const KOREAN_DAY_KEYS = {
   월요일: 'mon', 화요일: 'tue', 수요일: 'wed', 목요일: 'thu',
   금요일: 'fri', 토요일: 'sat', 일요일: 'sun',
@@ -84,7 +113,8 @@ export default function JapanRestaurantsPage() {
   const [hours, setHours] = useState(EMPTY_HOURS);
   const [hoursPasteText, setHoursPasteText] = useState('');
   const [hoursParseMessage, setHoursParseMessage] = useState('');
-  const [menuText, setMenuText] = useState('');
+  const [menuRows, setMenuRows] = useState([]);
+  const nextMenuKey = useRef(0);
   const [contributors, setContributors] = useState([]);
   const [userQuery, setUserQuery] = useState('');
   const [userResults, setUserResults] = useState([]);
@@ -152,7 +182,7 @@ export default function JapanRestaurantsPage() {
     setHours(EMPTY_HOURS);
     setHoursPasteText('');
     setHoursParseMessage('');
-    setMenuText('');
+    setMenuRows([createMenuRow(`new-${nextMenuKey.current++}`)]);
     setContributors([]);
     setUserQuery('');
     setUserResults([]);
@@ -186,9 +216,9 @@ export default function JapanRestaurantsPage() {
         featureTagIds: detail.featureTags?.map((tag) => tag.id) || [],
       });
       setHours({ ...EMPTY_HOURS, ...(detail.hours || {}) });
-      setMenuText((detail.menus || []).map((menu) => (
-        menu.priceRate ? `${menu.name} | ${menu.priceRate}` : menu.name
-      )).join('\n'));
+      setMenuRows(detail.menus?.length
+        ? detail.menus.map((menu) => createMenuRow(`saved-${menu.id}`, menu.name, menu.priceRate ?? ''))
+        : [createMenuRow(`new-${nextMenuKey.current++}`)]);
       setContributors(detail.contributors || []);
       setModalOpen(true);
     } catch (error) {
@@ -209,6 +239,20 @@ export default function JapanRestaurantsPage() {
   };
 
   const setField = (key, value) => setForm((prev) => ({ ...prev, [key]: value }));
+
+  const addMenuRow = () => {
+    const row = createMenuRow(`new-${nextMenuKey.current++}`);
+    setMenuRows((prev) => [...prev, row]);
+  };
+
+  const updateMenuRow = (key, patch) => {
+    setMenuRows((prev) => prev.map((row) => row.key === key ? { ...row, ...patch } : row));
+  };
+
+  const updateMenuAmount = (key, value) => {
+    const amount = value === '' ? '' : readYenAmount(value);
+    if (amount !== null && amount.length <= 60) updateMenuRow(key, { amount });
+  };
 
   const toggleTag = (tagId) => {
     setForm((prev) => {
@@ -291,10 +335,7 @@ export default function JapanRestaurantsPage() {
     };
     const summaryLines = form.aiReviewSummary.split(/\r?\n/).filter((line) => line.trim());
     if (summaryLines.length > 6) throw new Error('AI 리뷰 종합 분석은 최대 6줄까지 입력할 수 있습니다.');
-    const menus = menuText.split(/\r?\n/).map((line) => line.trim()).filter(Boolean).map((line, index) => {
-      const [name, ...priceParts] = line.split('|');
-      return { name: name.trim(), priceRate: optionalText(priceParts.join('|')), displayOrder: index };
-    });
+    const menus = buildMenus(menuRows);
     return {
       name: form.name.trim(), region: form.region, area: form.area.trim(), addr: form.addr.trim(),
       lat: Number(form.lat), lng: Number(form.lng),
@@ -460,7 +501,7 @@ export default function JapanRestaurantsPage() {
             <section><h3>특징 태그</h3><div className="jp-tags jp-detail-tags">{(detailRestaurant.featureTags || []).map((tag) => <span className="jp-detail-tag" key={tag.id}>{tag.name}</span>)}</div></section>
             <section><h3>AI 리뷰 종합 분석</h3><p className="jp-preline jp-detail-blank-area">{detailRestaurant.aiReviewSummary || ''}</p></section>
             <section><h3>운영 문구</h3><dl className="jp-detail-copy"><div><dt>카츠헌터 설명</dt><dd>{detailRestaurant.katsuHunterDescription || ''}</dd></div><div><dt>사장님 한마디</dt><dd>{detailRestaurant.ownerComment || ''}</dd></div><div><dt>제보자 한마디</dt><dd>{detailRestaurant.reporterComment || ''}</dd></div></dl></section>
-            <section><h3>대표 메뉴</h3><div className="jp-detail-list">{(detailRestaurant.menus || []).map((menu) => <div key={menu.id}>{menu.name}{menu.priceRate ? ` · ${menu.priceRate}` : ''}</div>)}</div></section>
+            <section><h3>대표 메뉴</h3><div className="jp-detail-list">{(detailRestaurant.menus || []).map((menu) => <div key={menu.id}>{menu.name}{menu.priceRate ? ` · ${formatMenuPrice(menu.priceRate)}` : ''}</div>)}</div></section>
             <section><h3>제보 기여자</h3><div className="jp-detail-list">{(detailRestaurant.contributors || []).map((item) => <div key={item.userId}>{item.user?.nickname || item.user?.uuid || ''}</div>)}</div></section>
             <footer className="jp-modal-actions"><button type="button" onClick={() => setDetailRestaurant(null)}>닫기</button><button type="button" className="jp-primary" onClick={() => { const target = detailRestaurant; setDetailRestaurant(null); openEdit(target); }}>수정</button></footer>
           </div>
@@ -501,7 +542,52 @@ export default function JapanRestaurantsPage() {
 
             <section><h3>특징 태그 ({form.featureTagIds.length}/7)</h3><div className="jp-tag-groups">{featureTagGroups.map(([category, tags]) => <div className="jp-tag-group" key={category}><h4>{category}</h4><div className="jp-tags">{tags.map((tag) => <button type="button" key={tag.id} disabled={!tag.isActive && !form.featureTagIds.includes(tag.id)} className={form.featureTagIds.includes(tag.id) ? 'selected' : ''} onClick={() => toggleTag(tag.id)}>{tag.name}</button>)}</div></div>)}</div></section>
 
-            <section><h3>대표 메뉴</h3><label>한 줄에 하나씩 `메뉴명 | 가격` 형식<textarea rows="4" value={menuText} onChange={(e) => setMenuText(e.target.value)} /></label></section>
+            <section>
+              <h3>대표 메뉴</h3>
+              <div className="jp-menu-rows">
+                {menuRows.map(({ key, name, amount, originalPrice }, index) => {
+                  const hasDetailedPrice = originalPrice && readYenAmount(originalPrice) === null;
+                  return (
+                    <div className="jp-menu-row" key={key}>
+                      <label>
+                        메뉴명
+                        <input value={name} maxLength={120} onChange={(e) => updateMenuRow(key, { name: e.target.value })} />
+                      </label>
+                      <label>
+                        가격
+                        <span className="jp-menu-amount">
+                          <span aria-hidden="true">¥</span>
+                          <input
+                            type="text"
+                            inputMode="numeric"
+                            aria-label="가격 (엔)"
+                            placeholder={hasDetailedPrice ? '새 금액' : '1300'}
+                            value={amount}
+                            onChange={(e) => updateMenuAmount(key, e.target.value)}
+                          />
+                        </span>
+                      </label>
+                      <button
+                        type="button"
+                        aria-label={name.trim() ? `${name} 삭제` : `메뉴 ${index + 1} 삭제`}
+                        onClick={() => setMenuRows((prev) => prev.filter((row) => row.key !== key))}
+                      >
+                        삭제
+                      </button>
+                      {hasDetailedPrice && !amount && (
+                        <div className="jp-menu-existing-price">
+                          <small>기존 가격 {originalPrice}</small>
+                          <button type="button" onClick={() => updateMenuRow(key, { originalPrice: '' })}>
+                            가격 지우기
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+              <button type="button" onClick={addMenuRow}>+ 메뉴 추가</button>
+            </section>
 
             <section><h3>제보 기여자</h3>{contributors.map((item) => <div className="jp-contributor" key={item.userId}><span>{item.user?.nickname || `사용자 ${item.userId}`}</span><button type="button" onClick={() => removeContributor(item.userId)}>제거</button></div>)}<div className="jp-user-search"><input placeholder={editingId ? '닉네임/UUID 검색' : '가게 저장 후 추가 가능'} value={userQuery} disabled={!editingId} onChange={(e) => setUserQuery(e.target.value)} /><button type="button" disabled={!editingId} onClick={searchUsers}>검색</button></div>{userResults.map((user) => <button className="jp-user-result" type="button" key={user.id} onClick={() => addContributor(user.id)}>{user.nickname || '닉네임 없음'} · {user.uuid}</button>)}</section>
             <label className="jp-completion-check"><input type="checkbox" checked={form.isCompleted} onChange={(e) => setField('isCompleted', e.target.checked)} /><span>가게 정보를 모두 작성했습니다.</span></label>
