@@ -43,7 +43,7 @@ const statsKstDay = (offsetDays = 0) =>
     .toISOString()
     .slice(0, 10);
 
-function HunterStatsSection() {
+function HunterStatsSection({ country }) {
   const [range, setRange] = useState('7d');
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -57,7 +57,7 @@ function HunterStatsSection() {
       try {
         const days = STATS_RANGES.find((t) => t.key === range)?.days ?? 7;
         const res = await api.get('/api/v1/admin/analytics/hunter', {
-          params: { from: statsKstDay(days - 1), to: statsKstDay(0) },
+          params: { country, from: statsKstDay(days - 1), to: statsKstDay(0) },
         });
         const d = res.data?.data ?? res.data;
         if (!cancelled) setStats(d);
@@ -69,7 +69,7 @@ function HunterStatsSection() {
     };
     load();
     return () => { cancelled = true; };
-  }, [range]);
+  }, [range, country]);
 
   const clicks = stats?.clicks ?? [];
   const posts = stats?.posts ?? [];
@@ -196,7 +196,10 @@ function ImageUploadCell({ value, onChange, uploading, onUpload }) {
   );
 }
 
-export default function HunterContentPage() {
+export default function HunterContentPage({ country = 'KR' }) {
+  const japan = country === 'JP';
+  const endpoint = japan ? '/api/v1/admin/hunter-content/japan' : '/api/v1/admin/hunter-content';
+  const [loadFailed, setLoadFailed] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState('');
@@ -240,7 +243,7 @@ export default function HunterContentPage() {
 
   const loadContent = async () => {
     try {
-      const res = await api.get('/api/v1/admin/hunter-content');
+      const res = await api.get(endpoint);
       const d = res.data?.data ?? res.data;
       setNoticeText(d.noticeText ?? '');
       setNoticeImages(d.noticeImages ?? []);
@@ -250,13 +253,14 @@ export default function HunterContentPage() {
       setYoutubeUrl(d.youtubeUrl ?? '');
       setPicksTheme(d.picksTheme ?? '');
       setPicksDesc(d.picksDesc ?? '');
-      setPicksRestaurantIds(d.picksRestaurantIds ?? []);
+      setPicksRestaurantIds(japan ? (d.picksRestaurants ?? []).map(r => r.id) : d.picksRestaurantIds ?? []);
       setPicksRestaurants(d.picksRestaurants ?? []);
       setInstaPosts(d.instaPosts ?? []);
       setYoutubePosts(d.youtubePosts ?? []);
       setBlogPosts(d.blogPosts ?? []);
       setStoreItems(d.storeItems ?? []);
     } catch (e) {
+      setLoadFailed(true);
       setMsg('불러오기 실패: ' + (e.response?.data?.message ?? e.message));
     } finally {
       setLoading(false);
@@ -267,7 +271,7 @@ export default function HunterContentPage() {
     setSaving(true);
     setMsg('');
     try {
-      await api.put('/api/v1/admin/hunter-content', {
+      await api.put(endpoint, {
         noticeText, noticeImages, noticeBody,
         instagramUrl, blogUrl, youtubeUrl,
         picksTheme, picksDesc, picksRestaurantIds,
@@ -352,13 +356,14 @@ export default function HunterContentPage() {
     setPickSearchLoading(true);
     pickSearchTimer.current = setTimeout(async () => {
       try {
-        const res = await api.get('/api/v1/restaurants/by-name', { params: { query: pickSearch } });
+        const res = await api.get(japan ? endpoint + '/search' : '/api/v1/restaurants/by-name', { params: { query: pickSearch } });
         const items = res.data?.data?.items ?? res.data?.items ?? [];
-        setPickSearchResults(Array.isArray(items) ? items : []);
+        setPickSearchResults(Array.isArray(items) ? items.map(r => ({ ...r, image_url_1: r.image_url_1 ?? r.imageUrl })) : []);
       } catch { setPickSearchResults([]); }
       finally { setPickSearchLoading(false); }
     }, 400);
-  }, [pickSearch, showPickModal]);
+    return () => clearTimeout(pickSearchTimer.current);
+  }, [pickSearch, showPickModal, japan, endpoint]);
 
   const togglePickRestaurant = (r) => {
     const alreadyIn = picksRestaurantIds.includes(r.id);
@@ -375,7 +380,7 @@ export default function HunterContentPage() {
   const handleShuffle = async () => {
     setShuffling(true);
     try {
-      const res = await api.get('/api/v1/admin/hunter-content/shuffle-picks');
+      const res = await api.get(endpoint + '/shuffle-picks');
       const picks = res.data?.data ?? res.data ?? [];
       setPicksRestaurantIds(picks.map(p => p.id));
       setPicksRestaurants(picks);
@@ -386,11 +391,12 @@ export default function HunterContentPage() {
   const s = styles;
 
   if (loading) return <div style={s.loading}>불러오는 중...</div>;
+  if (loadFailed) return <div role="alert" style={s.msg}>{msg}</div>;
 
   return (
     <div style={s.page}>
       <div style={s.header}>
-        <h1 style={s.title}>🕵🏻‍♂️ 카츠헌터 탭 관리</h1>
+        <h1 style={s.title}>🕵🏻‍♂️ {japan ? '일본 ' : ''}카츠헌터 탭 관리</h1>
         <button onClick={handleSave} disabled={saving} style={s.saveBtn}>
           {saving ? '저장 중...' : '저장하기'}
         </button>
@@ -398,7 +404,7 @@ export default function HunterContentPage() {
       {msg && <div style={{ ...s.msg, color: msg.startsWith('✅') ? '#16a34a' : '#dc2626' }}>{msg}</div>}
 
       {/* ── 0. 카츠헌터 집계 (익명 이용 통계) ── */}
-      <HunterStatsSection />
+      <HunterStatsSection country={country} />
 
       {/* ── 1. 카츠헌터 한마디 ── */}
       <Section title="📣 카츠헌터 한마디">

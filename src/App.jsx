@@ -123,6 +123,16 @@ function App() {
           }
         />
         <Route
+          path="/hunter-japan"
+          element={
+            <ProtectedRoute>
+              <AdminLayout>
+                <HunterContentPage key="JP" country="JP" />
+              </AdminLayout>
+            </ProtectedRoute>
+          }
+        />
+        <Route
           path="/records"
           element={
             <ProtectedRoute>
