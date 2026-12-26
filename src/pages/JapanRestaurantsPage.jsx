@@ -1,3 +1,4 @@
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { logAdminError } from '../utils/safeLogger';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import apiClient from '../api/axios';
@@ -98,6 +99,9 @@ const parsePastedHours = (rawText) => {
 };
 
 export default function JapanRestaurantsPage() {
+  const navigate = useNavigate();
+  const [params, setParams] = useSearchParams();
+  const [pendingId, setPendingId] = useState(null);
   const [restaurants, setRestaurants] = useState([]);
   const [featureTags, setFeatureTags] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -177,6 +181,7 @@ export default function JapanRestaurantsPage() {
   }, [availableRegions, region]);
 
   const resetModal = () => {
+    setPendingId(null);
     setEditingId(null);
     setForm(EMPTY_FORM);
     setHours(EMPTY_HOURS);
@@ -193,6 +198,15 @@ export default function JapanRestaurantsPage() {
     resetModal();
     setModalOpen(true);
   };
+
+  useEffect(() => {
+    const id = Number(params.get('pendingNoteId'));
+    if (!id) return;
+    openCreate();
+    setPendingId(id);
+    setForm({ ...EMPTY_FORM, name: params.get('pendingName') || '', addr: params.get('pendingAddr') || '' });
+    setParams({}, { replace: true });
+  }, [params]);
 
   const openEdit = async (restaurant) => {
     try {
@@ -365,7 +379,20 @@ export default function JapanRestaurantsPage() {
         throw new Error('가게명·세부지역·주소·좌표·Google Maps URL은 필수입니다.');
       }
       if (editingId) await apiClient.put(`/api/v1/admin/japan-restaurants/${editingId}`, payload);
-      else await apiClient.post('/api/v1/admin/japan-restaurants', payload);
+      else {
+        const result = await apiClient.post('/api/v1/admin/japan-restaurants', payload);
+        if (pendingId) {
+          try {
+            await apiClient.post(`/api/v1/admin/tasting-notes/${pendingId}/link-restaurant`, {
+              restaurantId: result.data.data.id, japan: true,
+            });
+          } catch {
+            alert('가게는 저장됐지만 승인하지 못했습니다. 요청 목록에서 기존 가게에 연결해 주세요.');
+          }
+          navigate('/pending-places');
+          return;
+        }
+      }
       setModalOpen(false);
       resetModal();
       await load();
@@ -592,7 +619,7 @@ export default function JapanRestaurantsPage() {
             <section><h3>제보 기여자</h3>{contributors.map((item) => <div className="jp-contributor" key={item.userId}><span>{item.user?.nickname || `사용자 ${item.userId}`}</span><button type="button" onClick={() => removeContributor(item.userId)}>제거</button></div>)}<div className="jp-user-search"><input placeholder={editingId ? '닉네임/UUID 검색' : '가게 저장 후 추가 가능'} value={userQuery} disabled={!editingId} onChange={(e) => setUserQuery(e.target.value)} /><button type="button" disabled={!editingId} onClick={searchUsers}>검색</button></div>{userResults.map((user) => <button className="jp-user-result" type="button" key={user.id} onClick={() => addContributor(user.id)}>{user.nickname || '닉네임 없음'} · {user.uuid}</button>)}</section>
             <label className="jp-completion-check"><input type="checkbox" checked={form.isCompleted} onChange={(e) => setField('isCompleted', e.target.checked)} /><span>가게 정보를 모두 작성했습니다.</span></label>
 
-            <footer className="jp-modal-actions"><button type="button" onClick={() => setModalOpen(false)}>취소</button><button className="jp-primary" disabled={saving || uploading} type="submit">{saving ? '저장 중...' : '저장'}</button></footer>
+            <footer className="jp-modal-actions"><button type="button" onClick={() => setModalOpen(false)}>취소</button><button className="jp-primary" disabled={saving || uploading} type="submit">{saving ? '저장 중...' : pendingId && !editingId ? '등록 및 공개 승인' : '저장'}</button></footer>
           </form>
         </div>
       )}

@@ -22,7 +22,8 @@ export default function PendingPlacesPage() {
   const [error, setError] = useState('');
   // [기존 가게에 연결] 패널 상태
   const [linkTargetId, setLinkTargetId] = useState(null); // 패널이 열린 기록 id
-  const [restaurants, setRestaurants] = useState(null); // 전체 가게 목록 (최초 1회 로드)
+  const [lists, setLists] = useState({});
+  const restaurants = lists[notes.find(note => note.id === linkTargetId)?.pendingJapan ? 'JP' : 'KR']; // 전체 가게 목록 (최초 1회 로드)
   const [linkQuery, setLinkQuery] = useState('');
   const [linking, setLinking] = useState(false);
   const [rejectingId, setRejectingId] = useState(null);
@@ -49,13 +50,14 @@ export default function PendingPlacesPage() {
     load();
   }, [load]);
 
-  const openLinkPanel = async (noteId) => {
+  const openLinkPanel = async ({ id: noteId, pendingJapan }) => {
+    const country = pendingJapan ? 'JP' : 'KR';
     setLinkTargetId((prev) => (prev === noteId ? null : noteId));
     setLinkQuery('');
-    if (!restaurants) {
+    if (!lists[country]) {
       try {
-        const res = await apiClient.get('/api/v1/admin/restaurants');
-        setRestaurants(unwrap(res) ?? []);
+        const res = await apiClient.get(pendingJapan ? '/api/v1/admin/japan-restaurants' : '/api/v1/admin/restaurants');
+        setLists(prev => ({ ...prev, [country]: unwrap(res) ?? [] }));
       } catch (e) {
         logAdminError(e, '미등록 가게 요청 실패');
         alert('가게 목록을 불러오지 못했습니다.');
@@ -72,13 +74,14 @@ export default function PendingPlacesPage() {
       .slice(0, 8);
   }, [restaurants, linkQuery]);
 
-  const handleLink = async (noteId, restaurant) => {
+  const handleLink = async ({ id: noteId, pendingJapan }, restaurant) => {
     if (linking) return;
     if (!window.confirm(`'${restaurant.name}' 가게에 연결하고 커뮤니티에 공개할까요?\n작성자에게 푸시 알림이 발송됩니다.`)) return;
     setLinking(true);
     try {
       await apiClient.post(`/api/v1/admin/tasting-notes/${noteId}/link-restaurant`, {
         restaurantId: restaurant.id,
+        ...(pendingJapan && { japan: true }),
       });
       alert('기록이 연결·공개되고 작성자에게 푸시를 보냈습니다.');
       setLinkTargetId(null);
@@ -154,7 +157,7 @@ export default function PendingPlacesPage() {
                 )}
                 <div style={s.cardMain}>
                   <div style={s.nameRow}>
-                    <span style={s.placeName}>{note.restaurantName}</span>
+                    <span style={s.placeName}>{note.pendingJapan && '[일본] '}{note.restaurantName}</span>
                     {note.pendingAddr && <span style={s.addr}>{note.pendingAddr}</span>}
                   </div>
                   <div style={s.meta}>
@@ -172,7 +175,7 @@ export default function PendingPlacesPage() {
                   style={s.primaryBtn}
                   onClick={() =>
                     navigate(
-                      `/restaurants?pendingNoteId=${note.id}` +
+                      `/${note.pendingJapan ? 'japan-restaurants' : 'restaurants'}?pendingNoteId=${note.id}` +
                         `&pendingName=${encodeURIComponent(note.restaurantName)}` +
                         `&pendingAddr=${encodeURIComponent(note.pendingAddr || '')}` +
                         `&pendingUserId=${note.userId ?? ''}` +
@@ -182,7 +185,7 @@ export default function PendingPlacesPage() {
                 >
                   가게 등록＋승인
                 </button>
-                <button style={s.secondaryBtn} onClick={() => openLinkPanel(note.id)}>
+                <button style={s.secondaryBtn} onClick={() => openLinkPanel(note)}>
                   기존 가게에 연결
                 </button>
                 <button
@@ -212,7 +215,7 @@ export default function PendingPlacesPage() {
                           <button
                             key={r.id}
                             style={s.linkResultRow}
-                            onClick={() => handleLink(note.id, r)}
+                            onClick={() => handleLink(note, r)}
                             disabled={linking}
                           >
                             <span style={s.linkResultName}>{r.name}</span>
