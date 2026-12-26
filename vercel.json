@@ -10,7 +10,7 @@
       ]
     },
     {
-      "source": "/((?!api(?:/|$)|open(?:/|$)|encyclopedia/9(?:/|$)|r/|c/|u/|e/|q/).*)",
+      "source": "/((?!api(?:/|$)|open(?:/|$)|encyclopedia/9(?:/|$)|r/|jr/|c/|u/|e/|q/).*)",
       "headers": [
         {
           "key": "Content-Security-Policy-Report-Only",
@@ -22,6 +22,7 @@
   "rewrites": [
     { "source": "/open", "destination": "/api/open" },
     { "source": "/encyclopedia/9", "destination": "/api/encyclopedia" },
+    { "source": "/jr/:ref", "destination": "/api/share?type=japan&ref=:ref" },
     { "source": "/r/:ref", "destination": "/api/share?ref=:ref" },
     { "source": "/c/:ref", "destination": "/api/share?type=community&ref=:ref" },
     { "source": "/u/:ref", "destination": "/api/share?type=profile&ref=:ref" },

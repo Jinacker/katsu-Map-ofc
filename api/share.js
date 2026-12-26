@@ -365,40 +365,49 @@ export default async function handler(req, res) {
 
   const restaurantId = decodeRestaurantShareRef(ref);
 
-  if (!restaurantId) {
+  if (!restaurantId || restaurantId > 2147483647) {
     res.status(404).send('Not found');
     return;
   }
 
   const apiBaseUrl = normalizeApiBaseUrl();
-  const shareUrl = `${SHARE_ORIGIN}/r/${encodeURIComponent(ref)}`;
+  const japan = type === 'japan';
+  const appLink = japan
+    ? { ref: String(restaurantId), deepLinkType: 'japan/restaurant' }
+    : { ref, deepLinkType: 'r' };
+  const path = japan ? `japan/${restaurantId}/share` : restaurantId;
+  const shareUrl = `${SHARE_ORIGIN}/${japan ? 'jr' : 'r'}/${encodeURIComponent(ref)}`;
 
   try {
     const [restaurantPayload, contentPayload] = await Promise.all([
-      fetchJson(`${apiBaseUrl}/api/v1/restaurants/${restaurantId}`),
+      fetchJson(`${apiBaseUrl}/api/v1/restaurants/${path}`),
       fetchJson(`${apiBaseUrl}/api/v1/hunter-content`).catch(() => null),
     ]);
 
     const restaurant = unwrapApiData(restaurantPayload);
     const content = unwrapApiData(contentPayload) || {};
-    const stars = `별 ${getStarCount(restaurant)}개`;
+    const area = restaurant?.area || (japan && restaurant?.region) || '';
+    const stars = japan
+      ? (restaurant?.isKatsuHunterPick ? '강력 추천' : '추천')
+      : `별 ${getStarCount(restaurant)}개`;
     const templateValues = {
       name: restaurant?.name || '돈가스 맛집',
-      area: restaurant?.area || '돈가스',
+      area: area || '돈가스',
       stars,
       url: shareUrl,
     };
     const title = applyTemplate(DEFAULT_SHARE_TITLE_TEMPLATE, templateValues);
     const description = applyTemplate(DEFAULT_SHARE_DESCRIPTION_TEMPLATE, templateValues);
     const ctaText = applyTemplate(content.shareCtaText || DEFAULT_SHARE_CTA_TEXT, templateValues);
-    const imageUrl = pickImageUrl(restaurant?.image_url_1, restaurant?.imageUrl);
+    const imageUrl = japan
+      ? pickImageUrl(restaurant?.imageUrl1, restaurant?.imageUrl2, restaurant?.imageUrl3)
+      : pickImageUrl(restaurant?.image_url_1, restaurant?.imageUrl);
 
     setHtmlHeaders(res);
     res.status(200).send(renderHtml({
-      ref,
-      deepLinkType: 'r',
+      ...appLink,
       heading: restaurant?.name || '돈가스 맛집',
-      eyebrow: restaurant?.area || '',
+      eyebrow: area,
       title,
       description,
       ctaText,
@@ -408,8 +417,7 @@ export default async function handler(req, res) {
   } catch (error) {
     setHtmlHeaders(res);
     res.status(500).send(renderHtml({
-      ref,
-      deepLinkType: 'r',
+      ...appLink,
       heading: '돈가스 지도',
       eyebrow: '',
       title: '돈가스 지도',
